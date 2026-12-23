@@ -1,0 +1,24 @@
+# Default offline inference configuration for solve.py.
+# Competition limits: max_new_tokens <= 1024, total parameters <= 2.0B (tied counted once).
+
+model_name: Qwen/Qwen3-1.7B
+weights_dir: weights/
+backend: vllm
+dtype: float16
+
+# Generation parameters
+max_new_tokens: 1024
+temperature: 0.6
+top_p: 0.95
+top_k: 20
+repetition_penalty: 1.0
+n_samples: 1
+seed: 42
+enable_thinking: false
+
+# Runtime settings
+batch_size: 16
+tensor_parallel_size: 1
+gpu_memory_utilization: 0.90
+max_model_len: 4096
+enforce_eager: false
