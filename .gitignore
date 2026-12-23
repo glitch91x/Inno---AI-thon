@@ -1,0 +1,18 @@
+# Weights, outputs, and raw competition data
+weights/
+out/
+checkpoints/
+data/raw/*
+!data/raw/.gitkeep
+*.safetensors
+*.bin
+
+# Keep logs directory tracked while ignoring large generated artifacts if desired
+!logs/.gitkeep
+
+# Python / environment / notebook artifacts
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.ipynb_checkpoints/
