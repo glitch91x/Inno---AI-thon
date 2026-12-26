@@ -1,149 +1,86 @@
-# Innov-AI-tion: Small Brain, Big Reasoning
+# Small Brain, Big Reasoning (`Inno---AI-thon`)
 
-Repository for the **Innov-AI-tion: Small Brain, Big Reasoning** (Elan & nVision 2027, IIT Hyderabad) ML competition.
+Submission repository for **Small Brain, Big Reasoning** (Innov-AI-tion 2027 · Elan & nVision 2027, IIT Hyderabad · Epoch, IITH).
 
-## Overview
+Base model: `Qwen/Qwen3-1.7B` (`1,720,574,976` unique parameters).
 
-Train and evaluate a compact reasoning language model (at most **2.0B** total parameters at inference, tied embeddings counted once) that solves logic and reasoning puzzles purely through autoregressive chain-of-thought generation ending with an `ANSWER: <answer>` line.
-
-### Competition Constraints
-
-- **Parameter Limit:** Total parameters at inference `<= 2.0B` (tied embeddings counted once). Default base model: `Qwen/Qwen3-1.7B`.
-- **Offline Inference (`solve.py`):**
-  - Runs completely offline via:
-    ```bash
-    python solve.py --input test_inputs.jsonl --output-dir out/ --weights-dir weights/
-    ```
-  - Outputs `predictions.csv`, `generations.jsonl`, and `run_info.json` to `--output-dir`.
-  - **No** external solvers, **no** code execution, **no** retrieval/lookup tables, and **no** puzzle-text parsing/classification outside passing the raw puzzle string into the LLM prompt and extracting the text after the last `ANSWER:` line.
-  - `max_new_tokens <= 1024` per generation call. Multiple samples (`n_samples`) with majority voting on the extracted `ANSWER:` line are supported.
-  - Designed for batched `vLLM` inference (< 120 minutes for ~2,000 puzzles on 1x RTX 4000 Ada 20 GB or 1x Kaggle T4 16 GB), with a `--backend transformers` fallback for local debugging.
-- **Reproducibility:**
-  - Training targets free Kaggle GPUs (**2x NVIDIA T4, 16 GB VRAM each**) using **FP16** and **4-bit QLoRA** (no BF16 hardware assumption).
-  - Automatic logging to `logs/`: `train_config.json`, `metrics.jsonl`, `hardware_info.json`, and `weights_sha256.json`.
-- **Objective Metric:**
-  - Weighted geometric mean: `seen^0.3 * harder^0.3 * unseen^0.4` using Appendix A answer normalization.
-
-## Approach
-
-- **Base Model:** `Qwen/Qwen3-1.7B`
-- **Fine-Tuning Strategy:** 4-bit QLoRA (`nf4`, double quantization, FP16 compute) SFT with step-by-step reasoning traces ending in `ANSWER: <answer>`.
-- **Data Strategy:** Combination of practice/official puzzle families, harder compositional variants, and synthetic reasoning traces with verified final answers.
-- **Inference Strategy:** Offline batched `vLLM` generation with configurable majority voting (`n_samples`).
-
-> TODO: Document final architecture, curriculum, and ablation findings here.
-
-## Environment Setup
-
-Target runtime stack: Python 3.14, PyTorch 2.13, `transformers` 5.19, `peft` 0.22, `vLLM` 0.32.
-
-```bash
-python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-```
-
-## Repository Layout
+## Repository Structure
 
 ```text
 .
-├── configs/
-│   ├── sft_qwen3_1.7b.yaml
-│   └── inference.yaml
-├── data/
-│   ├── generators/
-│   │   ├── practice_gym.py
-│   │   └── harder_families.py
-│   └── raw/
-├── eval/
-│   ├── score.py
-│   └── error_analysis.py
-├── logs/
-├── src/
-│   ├── prompting.py
-│   ├── utils.py
-│   ├── train_sft.py
-│   └── merge_weights.py
-├── solve.py
-├── requirements.txt
-└── README.md
+├── kit/                      # Official starter-kit scripts (unmodified)
+│   ├── evaluate.py           # Official scorer (weighted geometric mean)
+│   ├── solve.py              # Offline inference script (submission format)
+│   ├── train_sft.py          # Baseline LoRA SFT script
+│   └── validate.py           # Output format validator
+├── scripts/                  # Custom training and data-prep scripts
+│   └── .gitkeep              # Placeholder (add train_grpo.py from Kaggle here)
+├── logs/                     # Lightweight training logs only (no weights/zips)
+│   ├── sft_baseline_n8000/   # train_config.json, log_history.jsonl, run_summary.json
+│   └── proxy_grpo_60steps/   # train_config.json, log_history.jsonl, run_summary.json
+├── EXPERIMENTS.md            # Verified Full dev.jsonl & Local 3-Split Proxy scoreboard
+├── README.md                 # Project overview, commands, and rules summary
+└── .gitignore                # Excludes weights, datasets, outputs, archives, secrets
 ```
 
-## Data Generation
+Weights (`*.safetensors`, `*.bin`, `*.pt`, `*.pth`, `adapter/`, `weights/`, `runs/`, `ckpt/`), datasets (`train.jsonl`, `dev.jsonl`), inference outputs (`generations.jsonl`, `predictions.csv`), and archives (`*.zip`, `*.tar.gz`) are intentionally excluded from git.
 
-Generate a local practice dataset with `reasoning-gym`:
+## Setup & Commands
+
+Attach or place the starter-kit datasets locally (not committed to git) under `data/` and model weights under `weights/` (`weights/base/` and optionally `weights/adapter/`).
+
+### 1. Baseline LoRA SFT
 
 ```bash
-python -m data.generators.practice_gym \
-  --output data/synthetic/practice_dev.jsonl \
-  --size-per-family 50 \
-  --seed 42
+python kit/train_sft.py \
+  --model Qwen/Qwen3-1.7B \
+  --train data/train.jsonl \
+  --out runs/sft_baseline_n8000 \
+  --n 8000 --epochs 1.0 --lr 2e-4 --rank 16 --max-len 1536 --micro-bs 4 --grad-accum 4
 ```
 
-Generate verified harder linear seating puzzles:
+### 2. Proxy GRPO Training (command recorded in `logs/proxy_grpo_60steps/train_config.json`)
 
 ```bash
-python -m data.generators.harder_families \
-  --output data/synthetic/harder_dev.jsonl \
-  --count 50 \
-  --seed 42
+python scripts/train_grpo.py \
+  --kit-dir kit \
+  --model Qwen/Qwen3-1.7B \
+  --train proxy/proxy_train_6fam_d12.jsonl \
+  --out runs/proxy_grpo_60steps \
+  --max-steps 60 --lr 1e-5 --rank 16 \
+  --num-generations 8 --generation-batch-size 32 --max-comp-len 512 \
+  --micro-bs 4 --grad-accum 4 --beta 0.0 --temperature 0.95 --seed 42
 ```
 
-## Training & Reproduction Steps
+> Note: `scripts/train_grpo.py` was executed on Kaggle (`/kaggle/working/train_grpo.py`) and is not yet committed in this repo.
 
-1. **Train QLoRA SFT adapter (FP16, 4-bit QLoRA, Kaggle T4 x2 compatible):**
-   ```bash
-   python -m src.train_sft --config configs/sft_qwen3_1.7b.yaml
-   ```
-   Writes `logs/train_config.json`, `logs/metrics.jsonl`, and `logs/hardware_info.json`.
+### 3. Inference, Evaluation & Validation
 
-2. **Merge adapter into standalone safetensors and verify parameter count & SHA-256:**
-   ```bash
-   python -m src.merge_weights \
-     --base-model Qwen/Qwen3-1.7B \
-     --adapter-dir checkpoints/sft_qwen3_1.7b \
-     --output-dir weights/ \
-     --logs-dir logs/
-   ```
-   Verifies `total_parameters <= 2,000,000,000` (tied embeddings counted once) and writes `logs/weights_sha256.json`.
+```bash
+# Run offline inference (weights/base and optional weights/adapter)
+python kit/solve.py --input data/dev_unlabeled.jsonl --output-dir out/ --weights-dir weights/
 
-## Inference & Validation
+# Score predictions on labelled dev puzzles
+python kit/evaluate.py out/predictions.csv data/dev.jsonl --details
 
-1. **Run offline inference:**
-   ```bash
-   python solve.py --input test_inputs.jsonl --output-dir out/ --weights-dir weights/
-   ```
-   For local debugging without `vLLM`:
-   ```bash
-   python solve.py \
-     --input data/synthetic/practice_dev.jsonl \
-     --output-dir out/ \
-     --weights-dir weights/ \
-     --backend transformers
-   ```
+# Validate submission output files before upload
+python kit/validate.py out/predictions.csv data/dev_unlabeled.jsonl out/generations.jsonl
+```
 
-2. **Score predictions (Appendix A normalization + weighted geometric mean):**
-   ```bash
-   python eval/score.py \
-     --gold data/synthetic/practice_dev.jsonl \
-     --predictions out/predictions.csv \
-     --output out/scores.json
-   ```
+## Competition Rules Summary
 
-3. **Run per-family error and format-failure analysis:**
-   ```bash
-   python eval/error_analysis.py \
-     --gold data/synthetic/practice_dev.jsonl \
-     --generations out/generations.jsonl \
-     --output out/error_analysis.json
-   ```
+> The official Problem Statement (PS) is binding. Summary below is from the starter kit docs and scripts.
 
-## Dataset, Model, and Tool Disclosures
+- **Parameter cap:** `<= 2.0B` unique parameters total (`base + any unmerged adapter`; tied embeddings counted once via `sum(p.numel() for p in model.parameters())`).
+- **Inference hardware & environment:** Organisers run `python solve.py --input test_inputs.jsonl --output-dir out/ --weights-dir weights/` **offline** on **1× NVIDIA RTX 4000 Ada (20 GB)**. No solvers, parsers, external tools, or internet access at inference.
+- **Runtime limit:** Whole run (including model loading) must finish within **120 minutes** (`solve.py` stops starting new batches at 110 minutes).
+- **Token limit:** Only the first **1,024 generated tokens** per generation call are read (`generations.jsonl` enforces `0 <= n_tokens <= 1024`). Mean generated tokens per puzzle (summed over samples) is the first tie-breaker.
+- **Answer format:** Extracted from the last `ANSWER:` line of the model output; must be a single line `<= 64` characters.
+- **Scoring metric:** Macro-averaged accuracy per family within each split, combined via weighted geometric mean (with a `0.01` floor per split):
 
-- **Base Model:** `Qwen/Qwen3-1.7B` (Apache-2.0; verify exact license/revision used for final submission).
-- **Datasets:**
-  - `reasoning-gym` synthetic practice tasks (local pipeline testing).
-  - Custom verified procedural generators under `data/generators/`.
-  - TODO: Add official starter kit and any external datasets with licenses/versions.
-- **Libraries & Tools:** PyTorch, `transformers`, `peft`, `trl`, `accelerate`, `bitsandbytes`, `vLLM`, `safetensors`, `PyYAML`, `reasoning-gym`.
-- **Compute:** Free Kaggle GPUs (2x NVIDIA T4, 16 GB VRAM each). TODO: Record final total GPU hours from `logs/hardware_info.json`.
+  $$\text{objective} = \text{seen}^{0.3} \times \text{harder}^{0.3} \times \text{unseen}^{0.4}$$
+
+- **Submission artifacts:**
+  - Weights (`base/` and optional `adapter/`) uploaded as a single versioned Kaggle Dataset or Hugging Face repo, with matching `n_params` and `weight_sha256` from `run_info.json`.
+  - Code repo with training scripts, `solve.py`, `README.md`, and training logs (`train_config.json`, `log_history.jsonl`, `run_summary.json`).
+  - Final inference outputs: `predictions.csv`, `generations.jsonl`, and `run_info.json`.

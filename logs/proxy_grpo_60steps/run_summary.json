@@ -1,0 +1,14 @@
+{
+ "gpus": [
+  "Tesla T4",
+  "Tesla T4"
+ ],
+ "wall_seconds": 2855,
+ "gpu_hours": 1.586,
+ "global_steps": 60,
+ "weight_sha256": {
+  "adapter/adapter_model.safetensors": "b060ae8c442020deed5319936528c6c2e715485f119b49b3f1e6b3d79dc1a703"
+ },
+ "train_loss": 0.030775702201450865,
+ "peak_vram_gb": 5.411
+}

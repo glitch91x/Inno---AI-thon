@@ -1,18 +1,25 @@
-# Weights, outputs, and raw competition data
-weights/
-out/
-checkpoints/
-data/raw/*
-!data/raw/.gitkeep
+# Model weights and archives
 *.safetensors
 *.bin
+*.pt
+*.pth
+*.zip
+*.tar.gz
 
-# Keep logs directory tracked while ignoring large generated artifacts if desired
-!logs/.gitkeep
+# Training and weight directories
+adapter/
+weights/
+runs/
+ckpt/
 
-# Python / environment / notebook artifacts
+# Datasets and inference outputs
+train.jsonl
+dev.jsonl
+generations.jsonl
+predictions.csv
+
+# Python, notebooks, and secrets
 __pycache__/
-*.py[cod]
-.venv/
-.env
 .ipynb_checkpoints/
+.env
+kaggle.json
