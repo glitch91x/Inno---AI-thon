@@ -15,9 +15,11 @@ Base model: `Qwen/Qwen3-1.7B` (`1,720,574,976` unique parameters).
 │   └── validate.py           # Output format validator
 ├── scripts/                  # Custom training and data-prep scripts
 │   └── .gitkeep              # Placeholder (add train_grpo.py from Kaggle here)
-├── logs/                     # Lightweight training logs only (no weights/zips)
-│   ├── sft_baseline_n8000/   # train_config.json, log_history.jsonl, run_summary.json
-│   └── proxy_grpo_60steps/   # train_config.json, log_history.jsonl, run_summary.json
+├── logs/                         # Lightweight training logs only (no weights/zips)
+│   ├── sft_baseline_n8000/       # train_config.json, log_history.jsonl, run_summary.json
+│   ├── proxy_bd_sft_n1200/       # train_config.json, log_history.jsonl, run_summary.json
+│   ├── proxy_grpo_60steps/       # train_config.json, log_history.jsonl, run_summary.json
+│   └── proxy_grpo_80s_len640_lr2e5/  # train_config.json, log_history.jsonl, run_summary.json
 ├── EXPERIMENTS.md            # Verified Full dev.jsonl & Local 3-Split Proxy scoreboard
 ├── README.md                 # Project overview, commands, and rules summary
 └── .gitignore                # Excludes weights, datasets, outputs, archives, secrets
@@ -39,9 +41,10 @@ python kit/train_sft.py \
   --n 8000 --epochs 1.0 --lr 2e-4 --rank 16 --max-len 1536 --micro-bs 4 --grad-accum 4
 ```
 
-### 2. Proxy GRPO Training (command recorded in `logs/proxy_grpo_60steps/train_config.json`)
+### 2. Proxy GRPO Training (commands recorded in `logs/*/train_config.json`)
 
 ```bash
+# 60-step proxy GRPO run (logs/proxy_grpo_60steps/)
 python scripts/train_grpo.py \
   --kit-dir kit \
   --model Qwen/Qwen3-1.7B \
@@ -50,6 +53,18 @@ python scripts/train_grpo.py \
   --max-steps 60 --lr 1e-5 --rank 16 \
   --num-generations 8 --generation-batch-size 32 --max-comp-len 512 \
   --micro-bs 4 --grad-accum 4 --beta 0.0 --temperature 0.95 --seed 42
+
+# 80-step proxy GRPO run with len640 & family upsampling (logs/proxy_grpo_80s_len640_lr2e5/)
+python scripts/train_grpo.py \
+  --kit-dir kit \
+  --model Qwen/Qwen3-1.7B \
+  --train proxy/proxy_train_6fam_d12.jsonl \
+  --out runs/proxy_grpo_80s_len640_lr2e5 \
+  --max-steps 80 --lr 2e-5 --rank 16 \
+  --num-generations 8 --generation-batch-size 32 --max-comp-len 640 \
+  --micro-bs 4 --grad-accum 4 --beta 0.0 --temperature 1.0 \
+  --len-bonus 0.05 --len-target 350 \
+  --upsample-families blood,direction,coding,scheduling --upsample-factor 2 --seed 101
 ```
 
 > Note: `scripts/train_grpo.py` was executed on Kaggle (`/kaggle/working/train_grpo.py`) and is not yet committed in this repo.
