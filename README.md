@@ -14,12 +14,13 @@ Base model: `Qwen/Qwen3-1.7B` (`1,720,574,976` unique parameters).
 │   ├── train_sft.py          # Baseline LoRA SFT script
 │   └── validate.py           # Output format validator
 ├── scripts/                  # Custom training and data-prep scripts
-│   └── .gitkeep              # Placeholder (add train_grpo.py from Kaggle here)
+│   └── train_grpo.py         # GRPO / DAPO LoRA trainer (supports resume, len bonus, upsampling)
 ├── logs/                         # Lightweight training logs only (no weights/zips)
 │   ├── sft_baseline_n8000/       # train_config.json, log_history.jsonl, run_summary.json
 │   ├── proxy_bd_sft_n1200/       # train_config.json, log_history.jsonl, run_summary.json
 │   ├── proxy_grpo_60steps/       # train_config.json, log_history.jsonl, run_summary.json
-│   └── proxy_grpo_80s_len640_lr2e5/  # train_config.json, log_history.jsonl, run_summary.json
+│   ├── proxy_grpo_80s_len640_lr2e5/  # train_config.json, log_history.jsonl, run_summary.json
+│   └── proxy_grpo_stage2_60s/    # train_config.json, log_history.jsonl, run_summary.json
 ├── EXPERIMENTS.md            # Verified Full dev.jsonl & Local 3-Split Proxy scoreboard
 ├── README.md                 # Project overview, commands, and rules summary
 └── .gitignore                # Excludes weights, datasets, outputs, archives, secrets
@@ -65,9 +66,18 @@ python scripts/train_grpo.py \
   --micro-bs 4 --grad-accum 4 --beta 0.0 --temperature 1.0 \
   --len-bonus 0.05 --len-target 350 \
   --upsample-families blood,direction,coding,scheduling --upsample-factor 2 --seed 101
+# Stage 2 resumed GRPO run (logs/proxy_grpo_stage2_60s/)
+python scripts/train_grpo.py \
+  --kit-dir kit \
+  --model Qwen/Qwen3-1.7B \
+  --resume-adapter runs/proxy_grpo_80s_len640_lr2e5/adapter \
+  --train proxy/proxy_train_stage2_d2w.jsonl \
+  --out runs/proxy_grpo_stage2_60s \
+  --max-steps 60 --lr 1e-5 --rank 16 \
+  --num-generations 8 --generation-batch-size 32 --max-comp-len 640 \
+  --micro-bs 4 --grad-accum 4 --beta 0.02 --temperature 0.95 \
+  --len-bonus 0.15 --len-target 320 --seed 202
 ```
-
-> Note: `scripts/train_grpo.py` was executed on Kaggle (`/kaggle/working/train_grpo.py`) and is not yet committed in this repo.
 
 ### 3. Inference, Evaluation & Validation
 
