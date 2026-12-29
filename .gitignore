@@ -3,6 +3,7 @@
 *.bin
 *.pt
 *.pth
+*.gguf
 *.zip
 *.tar.gz
 
@@ -17,6 +18,7 @@ train.jsonl
 dev.jsonl
 generations.jsonl
 predictions.csv
+out_*/
 
 # Python, notebooks, and secrets
 __pycache__/

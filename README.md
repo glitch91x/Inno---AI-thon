@@ -1,61 +1,85 @@
 # Small Brain, Big Reasoning (`Inno---AI-thon`)
 
-Submission repository for **Small Brain, Big Reasoning** (Innov-AI-tion 2027 · Elan & nVision 2027, IIT Hyderabad · Epoch, IITH).
+Final competition submission repository for **Small Brain, Big Reasoning** (Innov-AI-tion 2027 · Elan & nVision 2027, IIT Hyderabad · Epoch, IITH).
 
-Base model: `Qwen/Qwen3-1.7B` (`1,720,574,976` unique parameters).
+## Final Winning Submission Summary
+
+- **Model:** `Soup 50/50` — exact rank-concatenated LoRA merge (`r=32, alpha=32`) on `Qwen/Qwen3-1.7B`
+- **Inference:** Offline **vLLM Adaptive `2→3`** majority voting (`--mode 2-3`)
+- **Exact Parameter Count:** `1,720,574,976` (limit: `2,000,000,000`)
+- **Exact Adapter SHA-256 Hash:**
+  - `weights/adapter/adapter_model.safetensors`: `1e2ce6c0985cbdde4e0600c0c46e54a769cef37c7df3296c6f863b60b77fdc95`
+- **Base Model Shard SHA-256 (`Qwen/Qwen3-1.7B`):**
+  - `model-00001-of-00002.safetensors`: `169ad53ec313c3a34b06c0809216e4fc072cce444a5d4ff2b59690d064130ed5`
+  - `model-00002-of-00002.safetensors`: `912becff8d60672aa8628ef08c05898d9adf17c2ad4ae3caf99b065622fdeff9`
+- **Model Weights (External Dataset):** [https://www.kaggle.com/datasets/glitchederrurz/final-submission-innova-ai-thon](https://www.kaggle.com/datasets/glitchederrurz/final-submission-innova-ai-thon)
+  - Expected local layout (not committed to git):
+    - `weights/base/` — full `Qwen/Qwen3-1.7B` snapshot
+    - `weights/adapter/` — `Soup 50/50` LoRA adapter (`adapter_model.safetensors`, `adapter_config.json`, tokenizer files)
+
+## Final Headline Metrics
+
+| Metric | Value |
+|---|---:|
+| **ProxyOBJ** (`seen^0.3 * harder^0.3 * unseen^0.4`) | **`0.4318`** |
+| `seen` (6 families, d1–d2) | `0.4728` |
+| `harder` (6 families, d3) | `0.3272` |
+| `unseen` (`seating` + `series`, d1–d3) | `0.4960` |
+| Empty answers (out of 1,000) | `6` |
+| Validation (`kit/validate.py`) | `VALID` |
+| Wall-clock time (1× Tesla T4) | `27.5 min` (well inside the 120-min RTX 4000 Ada cap) |
 
 ## Repository Structure
 
 ```text
 .
-├── kit/                      # Official starter-kit scripts (unmodified)
+├── kit/                      # Final offline inference, evaluation, and validation kit
+│   ├── solve.py              # Offline vLLM Adaptive 2->3 inference (--mode 2-3 default)
 │   ├── evaluate.py           # Official scorer (weighted geometric mean)
-│   ├── solve.py              # Offline inference script (submission format)
-│   ├── train_sft.py          # Baseline LoRA SFT script
-│   └── validate.py           # Output format validator
-├── scripts/                  # Custom training and data-prep scripts
-│   └── train_grpo.py         # GRPO / DAPO LoRA trainer (supports resume, len bonus, upsampling)
-├── logs/                         # Lightweight training logs only (no weights/zips)
-│   ├── sft_baseline_n8000/       # train_config.json, log_history.jsonl, run_summary.json
-│   ├── proxy_bd_sft_n1200/       # train_config.json, log_history.jsonl, run_summary.json
-│   ├── proxy_grpo_60steps/       # train_config.json, log_history.jsonl, run_summary.json
-│   ├── proxy_grpo_80s_len640_lr2e5/  # train_config.json, log_history.jsonl, run_summary.json
-│   └── proxy_grpo_stage2_60s/    # train_config.json, log_history.jsonl, run_summary.json
-├── EXPERIMENTS.md            # Verified Full dev.jsonl & Local 3-Split Proxy scoreboard
-├── README.md                 # Project overview, commands, and rules summary
+│   ├── validate.py           # Submission format validator
+│   ├── requirements.txt      # Inference Python dependencies
+│   └── train_sft.py          # Starter-kit baseline LoRA SFT script
+├── scripts/                  # Custom training scripts
+│   └── train_grpo.py         # GRPO / DAPO LoRA trainer (supports resume, KL beta, len bonus)
+├── logs/                     # Lightweight training logs only (no weights/zips)
+│   ├── sft_baseline_n8000/
+│   ├── proxy_bd_sft_n1200/
+│   ├── proxy_grpo_60steps/
+│   ├── proxy_grpo_80s_len640_lr2e5/
+│   └── proxy_grpo_stage2_60s/
+├── .env.example              # Offline runtime environment template
+├── EXPERIMENTS.md            # Verified 3-split proxy scoreboard & key technical findings
+├── README.md                 # Submission overview, hashes, weights link, and judging commands
 └── .gitignore                # Excludes weights, datasets, outputs, archives, secrets
 ```
 
-Weights (`*.safetensors`, `*.bin`, `*.pt`, `*.pth`, `adapter/`, `weights/`, `runs/`, `ckpt/`), datasets (`train.jsonl`, `dev.jsonl`), inference outputs (`generations.jsonl`, `predictions.csv`), and archives (`*.zip`, `*.tar.gz`) are intentionally excluded from git.
+No model weights (`*.safetensors`, `*.bin`, `*.pt`, `*.pth`, `*.gguf`), archives (`*.zip`, `*.tar.gz`), datasets (`train.jsonl`, `dev.jsonl`), inference outputs (`out_*/`, `predictions.csv`, `generations.jsonl`), or secrets (`.env`, `kaggle.json`) are committed to this repository.
 
-## Setup & Commands
-
-Attach or place the starter-kit datasets locally (not committed to git) under `data/` and model weights under `weights/` (`weights/base/` and optionally `weights/adapter/`).
-
-### 1. Baseline LoRA SFT
+## Offline Judging & Validation Commands
 
 ```bash
-python kit/train_sft.py \
-  --model Qwen/Qwen3-1.7B \
-  --train data/train.jsonl \
-  --out runs/sft_baseline_n8000 \
-  --n 8000 --epochs 1.0 --lr 2e-4 --rank 16 --max-len 1536 --micro-bs 4 --grad-accum 4
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python kit/solve.py \
+  --input dev_inputs.jsonl \
+  --output-dir out_final \
+  --weights-dir weights/ \
+  --mode 2-3
+python kit/validate.py out_final/predictions.csv dev_inputs.jsonl out_final/generations.jsonl
 ```
 
-### 2. Proxy GRPO Training (commands recorded in `logs/*/train_config.json`)
+For reference, `.env.example` documents the full offline runtime configuration (`HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, `VLLM_NO_USAGE_STATS=1`, `VLLM_WORKER_MULTIPROC_METHOD=spawn`, `CUDA_VISIBLE_DEVICES=0`, `SOFT_LIMIT_MIN=75`, `INFERENCE_MODE=2-3`, `BASE_MODEL=Qwen/Qwen3-1.7B`).
+
+To score predictions against labelled `dev.jsonl`:
 
 ```bash
-# 60-step proxy GRPO run (logs/proxy_grpo_60steps/)
-python scripts/train_grpo.py \
-  --kit-dir kit \
-  --model Qwen/Qwen3-1.7B \
-  --train proxy/proxy_train_6fam_d12.jsonl \
-  --out runs/proxy_grpo_60steps \
-  --max-steps 60 --lr 1e-5 --rank 16 \
-  --num-generations 8 --generation-batch-size 32 --max-comp-len 512 \
-  --micro-bs 4 --grad-accum 4 --beta 0.0 --temperature 0.95 --seed 42
+python kit/evaluate.py out_final/predictions.csv dev.jsonl --details
+```
 
-# 80-step proxy GRPO run with len640 & family upsampling (logs/proxy_grpo_80s_len640_lr2e5/)
+## Training Commands (Reproducibility)
+
+See `logs/*/train_config.json` for exact recorded hyperparameters.
+
+```bash
+# 80-step proxy GRPO run (logs/proxy_grpo_80s_len640_lr2e5/)
 python scripts/train_grpo.py \
   --kit-dir kit \
   --model Qwen/Qwen3-1.7B \
@@ -66,6 +90,7 @@ python scripts/train_grpo.py \
   --micro-bs 4 --grad-accum 4 --beta 0.0 --temperature 1.0 \
   --len-bonus 0.05 --len-target 350 \
   --upsample-families blood,direction,coding,scheduling --upsample-factor 2 --seed 101
+
 # Stage 2 resumed GRPO run (logs/proxy_grpo_stage2_60s/)
 python scripts/train_grpo.py \
   --kit-dir kit \
@@ -79,33 +104,13 @@ python scripts/train_grpo.py \
   --len-bonus 0.15 --len-target 320 --seed 202
 ```
 
-### 3. Inference, Evaluation & Validation
-
-```bash
-# Run offline inference (weights/base and optional weights/adapter)
-python kit/solve.py --input data/dev_unlabeled.jsonl --output-dir out/ --weights-dir weights/
-
-# Score predictions on labelled dev puzzles
-python kit/evaluate.py out/predictions.csv data/dev.jsonl --details
-
-# Validate submission output files before upload
-python kit/validate.py out/predictions.csv data/dev_unlabeled.jsonl out/generations.jsonl
-```
+`Soup 50/50` (`r=32, alpha=32`) is formed by exact rank concatenation of the `proxy_grpo_80s_len640_lr2e5` and `proxy_grpo_stage2_60s` LoRA adapters and merged into the base weights in `float32` on CPU inside `kit/solve.py` prior to offline vLLM inference.
 
 ## Competition Rules Summary
 
-> The official Problem Statement (PS) is binding. Summary below is from the starter kit docs and scripts.
-
-- **Parameter cap:** `<= 2.0B` unique parameters total (`base + any unmerged adapter`; tied embeddings counted once via `sum(p.numel() for p in model.parameters())`).
-- **Inference hardware & environment:** Organisers run `python solve.py --input test_inputs.jsonl --output-dir out/ --weights-dir weights/` **offline** on **1× NVIDIA RTX 4000 Ada (20 GB)**. No solvers, parsers, external tools, or internet access at inference.
-- **Runtime limit:** Whole run (including model loading) must finish within **120 minutes** (`solve.py` stops starting new batches at 110 minutes).
-- **Token limit:** Only the first **1,024 generated tokens** per generation call are read (`generations.jsonl` enforces `0 <= n_tokens <= 1024`). Mean generated tokens per puzzle (summed over samples) is the first tie-breaker.
-- **Answer format:** Extracted from the last `ANSWER:` line of the model output; must be a single line `<= 64` characters.
-- **Scoring metric:** Macro-averaged accuracy per family within each split, combined via weighted geometric mean (with a `0.01` floor per split):
-
-  $$\text{objective} = \text{seen}^{0.3} \times \text{harder}^{0.3} \times \text{unseen}^{0.4}$$
-
-- **Submission artifacts:**
-  - Weights (`base/` and optional `adapter/`) uploaded as a single versioned Kaggle Dataset or Hugging Face repo, with matching `n_params` and `weight_sha256` from `run_info.json`.
-  - Code repo with training scripts, `solve.py`, `README.md`, and training logs (`train_config.json`, `log_history.jsonl`, `run_summary.json`).
-  - Final inference outputs: `predictions.csv`, `generations.jsonl`, and `run_info.json`.
+- **Parameter cap:** `<= 2.0B` unique parameters (`1,720,574,976` used).
+- **Offline inference:** 1× NVIDIA RTX 4000 Ada (20 GB), zero internet access, no external solvers/tools.
+- **Runtime cap:** `120 min` total (`27.5 min` measured on a slower 1× Tesla T4).
+- **Token cap:** First `1,024` generated tokens per call (`generations.jsonl` validated).
+- **Answer format:** Extracted from last `ANSWER:` line, single line `<= 64` characters.
+- **Metric:** Weighted geometric mean `seen^0.3 * harder^0.3 * unseen^0.4`.
