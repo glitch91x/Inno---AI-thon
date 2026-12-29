@@ -24,3 +24,19 @@ __pycache__/
 .env
 kaggle.json
 REPO_SUMMARY.txt
+
+# Additional generated data and local environments
+*.jsonl
+*.csv
+*.env
+.venv/
+.venv-*/
+__pycache__/
+
+# Additional generated data and local environments
+*.jsonl
+*.csv
+*.env
+.venv/
+.venv-*/
+__pycache__/
